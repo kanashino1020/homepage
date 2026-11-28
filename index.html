@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kanashino works</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<meta name="description" content="ドット絵アーティスト かなしの のポートフォリオサイト">
+<style>
+@font-face {
+  font-family: "PixelMplus12";
+  src: url("fonts/PixelMplus12-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --accent: #7ab3c1;
+  --ink: #333;
+  --gray: #eee;
+  --pixel: "PixelMplus12", "DotGothic16", monospace;
+  --body: "BIZ UDPGothic", "游ゴシック Medium", "游ゴシック体", "Yu Gothic Medium", "Yu Gothic", YuGothic, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+  --wide: min(72vw, 1000px);
+  --narrow: min(54vw, 620px);
+  --squash: .8;            /* 実験：本文以外のピクセルフォントの文字を、縦に何倍にするか（1にすると元に戻る） */
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--body);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.9;
+  letter-spacing: .08em;
+
+}
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+img { max-width: 100%; }
+
+/* ---------- header（白い固定バー。スクロールすると下に細い線が出る） ---------- */
+.site-header {
+  --pad: clamp(20px, 5vw, 56px);
+  position: fixed;
+  top: 20px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: clamp(28px, 4vw, 56px);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--pad));
+  height: 60px;
+  padding: 0 clamp(24px, 3.4vw, 48px);
+  background: transparent;                    /* 背景は、下の canvas（後ろの画像をモザイクにしたもの）と、半透明の白でつくる */
+  isolation: isolate;
+}
+/* グラス風：後ろの画像をモザイクにした canvas ＋ 半透明の白 */
+.glass { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.site-header::after { content: ""; position: absolute; inset: 0; z-index: 0; background: rgba(255, 255, 255, .3); pointer-events: none; }
+.logo, .nav { position: relative; z-index: 1; }
+.logo { display: block; line-height: 0; }
+/* ロゴのアイコン：元画像(85×45)は17×9ドットの5倍なので、高さ18px(2倍)にしてドットを崩さない */
+.logo img { display: block; height: 40px; width: auto; image-rendering: pixelated; }
+.nav {
+  display: flex;
+  gap: clamp(14px, 3vw, 36px);
+  font-family: var(--pixel);
+  font-size: 15px;
+  letter-spacing: .14em;
+}
+.nav a { position: relative; display: inline-block; padding: 4px 0; color: #111; }   /* 下線と文字の間隔は、上下のpaddingと行の高さで決まる */
+/* 下線：ホバーで左からイーズインで伸び、離すと右へイーズアウトで消える。今いる場所のメニューには出しっぱなし */
+.nav a::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: right;     /* 消えるときは右へ縮む */
+  transition: transform .3s steps(6, end);
+}
+.nav a:hover,
+.nav a:focus-visible { color: var(--accent); }
+.nav a:hover::after,
+.nav a:focus-visible::after,
+.nav a.active::after {
+  transform: scaleX(1);
+  transform-origin: left;      /* 出るときは左から伸びる */
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav a::after { transition: none; }
+}
+
+/* カニの表示オン／オフ（チェックボックス） */
+.crab-toggle { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-left: clamp(2px, .8vw, 12px); color: #111; cursor: pointer; }
+.crab-toggle[hidden] { display: none; }
+.crab-toggle input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.crab-toggle:hover { color: var(--accent); }
+.crab-box { position: relative; flex: none; width: 12px; height: 12px; border: 1px solid #111; background: #fff; }
+/* チェックマークは、2pxのドットを並べて描いている */
+.crab-toggle input:checked + .crab-box::after {
+  content: ""; position: absolute; left: 0; top: 1px; width: 2px; height: 2px;
+  box-shadow: 8px 0 0 var(--accent), 6px 2px 0 var(--accent), 4px 4px 0 var(--accent), 2px 6px 0 var(--accent), 0 4px 0 var(--accent);
+}
+.crab-toggle input:focus-visible + .crab-box { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ハンバーガーボタン（スマホ幅でだけ表示。バーは3pxのドット単位で描く） */
+.menu-btn { display: none; }
+.menu-btn { position: relative; z-index: 1; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+/* ボタンの絵：閉じている＝hamburger-1.png → 開く間＝hamburger-1.gif → 開いている＝hamburger-0.png → 閉じる間＝hamburger-0.gif */
+/* 元画像は35×35px（7ドット×5px）なので、等倍(35px)で表示するとドットがにじまない。2倍にするなら70px */
+.menu-icon { display: block; width: 14px; height: 14px; image-rendering: pixelated; }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- layout ---------- */
+.wide   { width: var(--wide);   margin-inline: auto; }
+.narrow { width: var(--narrow); margin-inline: auto; }
+section { padding-bottom: clamp(70px, 9vw, 130px); }
+#gallery { padding-top: 100px; }      /* いちばん上では、ヘッダーの白い箱(20px+高さ60px)と画像が重ならないように空ける */
+
+/* ---------- 見出し：左に丸いアイコン、アクセントカラーの文字と細い線（背景の四角なし） ---------- */
+/* PixelMplus12は12pxの倍数(24px)で表示すると、ドットがにじまず、くっきり出ます */
+:root { --pale: var(--accent); }
+.sec-head {
+  position: relative; width: var(--narrow); margin: 0 auto clamp(24px, 3vw, 40px);
+  padding: 0 0 10px;
+}
+.sec-head::after {                            /* 文字の下の細い線。アイコンの右（文字の頭）から、右端まで */
+  content: ""; position: absolute; left: 36px; right: 0; bottom: 13; height: 1px; background: var(--accent);
+}
+.sec-head h2, .sec-head h3 {
+  display: flex; align-items: center;
+  margin: 0; font-family: var(--pixel); font-weight: normal; font-size: 24px; line-height: 1.2;
+  letter-spacing: .28em; color: var(--accent); white-space: nowrap;
+}
+.sec-head h2::before {                        /* 見出しの左の丸（images/circle.png。120×120＝12ドット×10pxなので、36pxなら1ドット3px） */
+  content: ""; flex: none; width: 24px; height: 24px; margin-right: 14px;
+  background: url("images/circle.png") center / 100% 100% no-repeat; image-rendering: pixelated;
+}
+
+/* 小見出し：丸ではなく dot.png。線はなし */
+.sec-head.is-sub { margin-bottom: clamp(20px, 2.6vw, 32px); padding: 0; }
+.sec-head.is-sub::after { display: none; }
+.sec-head h3 { font-size: 18px; letter-spacing: .14em; }
+.sec-head h3::before {                        /* images/dot.png。20×20px＝2ドット×10pxなので、12pxなら1ドット6px */
+  content: ""; flex: none; width: 12px; height: 12px; margin-right: 12px;
+  background: url("images/dot.png") center / 100% 100% no-repeat; image-rendering: pixelated;
+}
+
+
+/* ---------- 画像（仮）。実際の画像に差し替えるときは <div class="thumb ph"> を <img class="thumb" src="..."> に変えるだけ ---------- */
+.thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ar, 16 / 9);
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.ph {
+  display: grid;
+  place-items: center;
+  background: #c9dfe8;
+  color: #fff;
+  font-family: var(--pixel);
+  font-size: 13px;
+  letter-spacing: .1em;
+}
+
+/* ---------- gallery ---------- */
+.hero { margin-bottom: clamp(60px, 8vw, 110px); }
+.grid2, .grid3 { display: grid; gap: clamp(16px, 3.5vw, 40px); margin-top: clamp(16px, 3.5vw, 40px); }
+.grid2 { grid-template-columns: repeat(2, 1fr); }
+.grid3 { grid-template-columns: repeat(3, 1fr); }
+.more { margin: clamp(28px, 4vw, 48px) 0 0; text-align: center; font-family: var(--pixel); font-size: 13px; letter-spacing: .1em; color: var(--accent); }
+.more a:hover { text-decoration: underline; }
+
+/* ---------- ウィンドウ風の枠（About / Contact） ---------- */
+.window { border: 1px solid var(--accent); box-shadow: 3px 3px 0 var(--accent); background: #fff; }
+.win-title {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 3px 8px;
+  background: var(--accent); color: #fff;
+  font-family: var(--pixel); font-size: 13px; letter-spacing: .08em; line-height: 1.6;
+}
+.win-btns { display: flex; gap: 6px; }
+.win-btn { position: relative; display: block; width: 12px; height: 12px; border: 1px solid #fff; }
+.win-close::before, .win-close::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 10px; height: 1px; background: #fff;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.win-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* ドットで描いたボタン画像に差し替えるとき用 */
+.win-icon { display: block; width: 14px; height: 14px; image-rendering: pixelated; }
+
+/* ---------- about ---------- */
+.about-box {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3vw, 44px);
+  padding: clamp(24px, 3.4vw, 48px);
+  background: var(--gray);
+  font-size: 13px;
+}
+.about-box .icon { flex: none; width: clamp(80px, 9vw, 120px); --ar: 1; background: #4f7d93; }
+.about-box p { margin: 0 0 1.2em; }
+.about-box p:last-child { margin-bottom: 0; }
+.about-box .name { margin-bottom: 1.6em; }
+
+/* ---------- 実績（カード） ---------- */
+.works { margin-top: clamp(60px, 8vw, 110px); }
+/* 見出しは狭い列のまま、カードの並びだけ広い幅（ギャラリーと同じ）にする */
+.works-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 3vw, 36px);
+  width: var(--wide); margin: 0 0 0 calc((var(--narrow) - var(--wide)) / 2);
+  padding: 0; list-style: none;
+}
+.work {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; margin: 0; padding: clamp(10px, 1.5vw, 16px);
+  border: 0; background: var(--gray);            /* 枠線なし。背景は、プロフィールやご依頼と同じ灰色 */
+  color: var(--ink); font: inherit; font-size: 12px; line-height: 1.7; letter-spacing: .08em; text-align: left; text-decoration: none;
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  transition: transform .2s steps(3, end);
+}
+.work:hover, .work:focus-visible { transform: translateY(-3px); }   /* 真上に浮かぶだけ */
+.work:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .work { transition: none; } }
+.w-thumb { position: relative; display: block; aspect-ratio: 1; margin-bottom: 14px; overflow: hidden; background: var(--gray); }
+.w-img { display: block; width: 100%; height: 100%; object-fit: cover; }          /* YouTubeのサムネは正方形に切り抜く（中央が残る） */
+.w-img.pixel { image-rendering: pixelated; }                                       /* ドット絵のアイコン画像に差し替えたときは、この class を付ける */
+.w-icon { display: grid; place-items: center; width: 100%; height: 100%; font-family: var(--pixel); font-size: 14px; letter-spacing: .12em; color: #fff; background: #c9dfe8; }
+.work.is-video .w-thumb::after {             /* 動画の目印の再生マーク（images/play.png。90×90＝9ドット×10pxなので、36px＝1ドット4pxで表示） */
+  content: ""; position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px;
+  background: url("images/play.png") center / 100% 100% no-repeat; image-rendering: pixelated;
+}
+.w-org, .w-title, .w-year { display: block; }
+.w-title { margin-top: 2px; }
+.w-year { margin-top: 2px; color: #888; letter-spacing: .1em; }
+
+/* ---------- contact ---------- */
+.mail { margin: 24px 0 36px; font-size: 12px; }
+.mail a { text-decoration: underline; text-underline-offset: 3px; }
+.contact-lead { margin: 0 0 clamp(24px, 3vw, 40px); font-size: 12px; }
+.request {
+  padding: clamp(22px, 3vw, 40px);
+  background: var(--gray);
+  font-size: 12px;
+}
+.request h3 { margin: 0 0 1.2em; font-size: 13px; font-weight: 500; }
+.request p { margin: 0 0 1.4em; }
+.request ul { margin: 0 0 1.6em; padding: 0; list-style: none; }
+.request li { display: flex; gap: .8em; align-items: baseline; margin-bottom: .3em; }
+/* 箇条書きの印（images/dot.png。20×20px＝2ドット×10pxなので、10pxなら1ドット5px） */
+.request li::before { content: ""; flex: none; width: 10px; height: 10px; background: url("images/dot.png") center / 100% 100% no-repeat; image-rendering: pixelated; transform: translateY(1px); }
+
+/* ---------- link ---------- */
+.links { width: fit-content; margin: clamp(56px, 7vw, 96px) auto 0; padding: 0; list-style: none; }
+.links li { margin-bottom: 22px; }
+.links a { display: flex; align-items: center; gap: 16px; font-family: var(--pixel); font-size: 13px; letter-spacing: .1em; }
+.links a:hover { color: var(--accent); }
+.links .ico { position: relative; flex: none; width: 32px; height: 32px; }
+.links .ico img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.links .ico .on { opacity: 0; }
+.links a.playing .ico .on { opacity: 1; }                 /* GIF再生中は、GIFだけを見せる（PNGは隠す） */
+.links a.playing .ico img:not(.on) { opacity: 0; }
+
+footer { padding: 0 0 50px; text-align: center; font-size: 11px; letter-spacing: .06em; }
+
+/* ---------- ギャラリー画像の拡大表示（ウィンドウ風） ---------- */
+html { scrollbar-gutter: stable; }          /* 拡大中にスクロールバーが消えても、画面がずれないように */
+html.lb-open { overflow: hidden; }
+#gallery .wide:not(.hero) img.thumb { cursor: pointer; transition: transform .2s steps(3, end); }
+/* マウスを乗せると、真上に浮かぶ（カードと同じ動き） */
+#gallery .wide:not(.hero) img.thumb:hover { transform: translateY(-4px); }
+@media (prefers-reduced-motion: reduce) { #gallery .wide:not(.hero) img.thumb { transition: none; } }
+#gallery .wide:not(.hero) img.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; transform: translateY(-4px); }
+.lightbox {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  padding: 3vh 3vw;
+  background: rgba(255, 255, 255, .72);     /* 後ろを薄く隠す白いベール */
+}
+.lightbox[hidden] { display: none; }
+.lightbox.loading .lb-window { visibility: hidden; }
+.lightbox.is-video #lb-img { display: none; }
+.lb-video { background: #000; }
+.lb-video[hidden] { display: none; }
+.lb-video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.lb-window { width: fit-content; max-width: 100%; }
+.lb-body { padding: clamp(14px, 3vw, 36px); line-height: 0; }
+.lb-body img { display: block; image-rendering: pixelated; }
+.lb-close { padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
+.lb-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 760px) {
+  :root { --wide: 92vw; --narrow: 88vw; }
+  .site-header { top: 12px; width: calc(100% - 2 * var(--pad)); justify-content: space-between; padding: 0 0 0 16px; }
+  .site-header::after { transition: background-color .3s ease; }
+  .glass { transition: opacity .3s ease; }
+  .menu-btn { display: grid; }
+  /* メニューを開くと、ヘッダーの余白も含めて、画面の上半分ほどがフェードで真っ白になる（ヘッダーの箱も白くなる。文字は左にそろえる） */
+  .menu-veil { position: fixed; top: 0; left: 0; right: 0; z-index: 9; height: 50vh; min-height: 280px; background: #fff; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s ease, visibility 0s linear .3s; }
+  .menu-veil.open { opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+  .site-header.menu-open::after { background: #fff; }
+  .site-header.menu-open .glass { opacity: 0; }
+  .nav {
+    display: flex;
+    position: absolute; top: 68px; left: 0; right: 0;
+    flex-direction: column; align-items: flex-start; gap: 0;
+    margin: 0; padding: 6px 0;
+    font-size: 15px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .3s ease, visibility 0s linear .3s;
+  }
+  .nav.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s ease, visibility 0s; }
+  .nav a { padding: 10px 16px; }                 /* 左の余白は、ロゴの左端(16px)と同じにそろえる */
+  .nav a::after { left: 16px; right: 16px; bottom: 6px; }
+  .crab-toggle { margin: 0; padding: 10px 16px; }
+  #gallery { padding-top: 88px; }
+  html { scroll-padding-top: 68px; }
+}
+@media (max-width: 560px) {
+  .sec-head { gap: 10px; }
+  .sec-head h2 { font-size: 24px; }
+  .works-grid { grid-template-columns: repeat(2, 1fr); }
+  .grid3 { grid-template-columns: repeat(2, 1fr); }
+  .about-box { flex-direction: column; align-items: flex-start; }
+}
+/* ---------- 実験：本文以外の文字（ピクセルフォント）を、縦に80%つぶして横長にする ---------- */
+/* 全体の倍率は :root の --squash。元に戻すには、この塊ごと消すか、--squash を 1 にする */
+.nav a, .sec-head h2, .sec-head h3, .win-title #lb-title { transform: scaleY(var(--squash)); }
+.crab-toggle .t, .links .t { display: inline-block; transform: scaleY(var(--squash)); }
+.more a { display: inline-block; transform: scaleY(var(--squash)); }
+.nav a::after { height: calc(1px / var(--squash)); }                      /* 下線は、つぶれても2pxのままにする */
+.sec-head h2::before, .sec-head h3::before { transform: scaleY(calc(1 / var(--squash))); } /* 見出しのアイコンは、つぶさない */
+
+/* ---------- マウスについてくる／タップした場所へ歩くカニ ---------- */
+/* 元画像は160px（16×16ドットの10倍）。32 / 48 / 64px にするとドットが崩れません */
+#crab { position: fixed; left: 0; top: 0; width: 48px; height: 48px; z-index: 1000; pointer-events: none; image-rendering: pixelated; }
+
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <canvas class="glass" aria-hidden="true"></canvas>
+  <a class="logo" href="#gallery"><img src="images/header-icon.png" alt="kanashino works"></a>
+  <nav class="nav" id="site-nav" aria-label="メインメニュー">
+    <a href="#gallery" class="active">gallery</a>
+    <a href="#about">about</a>
+    <a href="#contact">contact</a>
+    <a href="#link">link</a>
+    <label class="crab-toggle" hidden><input type="checkbox" id="crab-toggle" checked><span class="crab-box" aria-hidden="true"></span><span class="t">カニ</span></label>
+  </nav>
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="メニューを開く" aria-expanded="false" aria-controls="site-nav"><img class="menu-icon" id="menu-icon" src="images/hamburger-1.png" alt=""></button>
+</header>
+
+<div class="menu-veil" id="menu-veil" aria-hidden="true"></div>
+
+<main>
+
+<!-- ================= Gallery ================= -->
+<section id="gallery">
+  <div class="wide hero">
+    <img class="thumb" src="images/anemoia.gif" alt="Anemoia" style="--ar:16/9">
+  </div>
+
+  <div class="wide">
+    <div class="sec-head"><h2>gallery</h2></div>
+
+    <img class="thumb" src="images/city.png" alt="どこかの街" style="--ar:6/1">
+
+    <div class="grid2">
+      <!-- src は静止画、data-gif が動くGIF。動かす順番は、この並び順です -->
+      <img class="thumb" src="images/torii-still.png" data-gif="images/torii.gif" alt="雲と鳥居" style="--ar:16/9">
+      <img class="thumb" src="images/spring-still.png" data-gif="images/spring.gif" alt="春がゆく" style="--ar:16/9">
+      <img class="thumb" src="images/sunflower-still.png" data-gif="images/sunflower.gif" alt="邂逅" style="--ar:16/9">
+      <img class="thumb" src="images/angel-still.png" data-gif="images/angel.gif" alt="光の庭" style="--ar:16/9">
+      <img class="thumb" src="images/kingyo-still.png" data-gif="images/kingyo.gif" alt="邂逅" style="--ar:16/9">
+      <img class="thumb" src="images/danchi-still.png" data-gif="images/danchi.gif" alt="光の庭" style="--ar:16/9">
+    </div>
+
+    <div class="grid3">
+      <img class="thumb" src="images/2.png" alt="2月" style="--ar:1">
+      <img class="thumb" src="images/1.png" alt="1月" style="--ar:1">
+      <img class="thumb" src="images/11.png" alt="11月" style="--ar:1">
+    </div>
+
+    <p class="more"><a href="https://kanashino1020.tumblr.com" target="_blank" rel="noopener">view more（外部サイトへ移動）</a></p>
+  </div>
+</section>
+
+<!-- ================= About ================= -->
+<section id="about">
+  <div class="narrow">
+    <div class="sec-head"><h2>about</h2></div>
+    <div class="about-box">
+      <img class="thumb icon" src="images/icon.png" alt="かなしののアイコン">
+      <div>
+        <p class="name">かなしの | kanashino</p>
+        <p>ピクセルアーティスト。<br>2026年に多摩美術大学を卒業。</p>
+        <p>ループアニメを中心にドット絵を描いています。<br>風景と青色が好きです。<br>季節の空気や、どこかで見たことがあるような懐かしい<br>感覚を表現したいと思っています。</p>
+      </div>
+    </div>
+
+    <div class="works">
+      <div class="sec-head is-sub"><h3>今までのお仕事・活動</h3></div>
+      <ul class="works-grid">
+        <li><button type="button" class="work is-video" data-yt="16moZ-u96yw" data-title="泥虫 / カンザキイオリ MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/16moZ-u96yw/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/W1t4UPYdUqU/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">P.N.N.A.</span><span class="w-title">『ラットが死んだ feat.初音ミク』MV</span><span class="w-year">2026</span>
+        </button></li>
+        <li><button type="button" class="work is-video" data-yt="W1t4UPYdUqU" data-title="泥虫 / カンザキイオリ MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/W1t4UPYdUqU/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/W1t4UPYdUqU/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">カンザキイオリ</span><span class="w-title">『泥虫/重音テトSV』MV</span><span class="w-year">2025</span>
+        </button></li>
+        <li><a class="work" href="https://www.amazon.co.jp/dp/B0FN3RVX91?ref=cm_sw_r_ffobk_cp_ud_dp_H6C235QHTWZAFG12GTYJ_2&amp;ref_=cm_sw_r_ffobk_cp_ud_dp_H6C235QHTWZAFG12GTYJ_2&amp;social_share=cm_sw_r_ffobk_cp_ud_dp_H6C235QHTWZAFG12GTYJ_2&amp;bestFormat=true" target="_blank" rel="noopener">
+          <!-- アイコンを描いたら、下の .w-icon を <img class="w-img pixel" src="images/work-book.png" alt=""> に差し替える -->
+          <span class="w-thumb"><img class="w-img pixel" src="images/work-book.png" alt=""></span>
+          <span class="w-org">日貿出版社</span><span class="w-title">『みんなのピクセルアート』寄稿</span><span class="w-year">2025</span>
+        </a></li>
+        <li><button type="button" class="work is-video" data-yt="zTxmT7j43Fw" data-title="ドーナツホール Covered by カンザキイオリ MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/zTxmT7j43Fw/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/jczoGWQM1Go/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">カンザキイオリ</span><span class="w-title">『ドーナツホール（cover）』MV</span><span class="w-year">2025</span>
+        </button></li>
+        <li><button type="button" class="work is-video" data-yt="jczoGWQM1Go" data-title="チノカテ Covered by カンザキイオリ MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/jczoGWQM1Go/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/jczoGWQM1Go/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">カンザキイオリ</span><span class="w-title">『チノカテ（cover）』MV</span><span class="w-year">2025</span>
+        </button></li>
+        <li><button type="button" class="work is-video" data-yt="PhqpltgpGdU" data-title="눈어림(Snow Recital) / BGASHI MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/PhqpltgpGdU/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/PhqpltgpGdU/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">BGASHI</span><span class="w-title">『눈어림（Snow Recital）』MV</span><span class="w-year">2025</span>
+        </button></li>
+        <li><button type="button" class="work is-video" data-yt="YqTgHooVC-g" data-title="あとのまつり / ぐーすかぽー MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/YqTgHooVC-g/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/YqTgHooVC-g/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">ぐーすかぽー</span><span class="w-title">『あとのまつり』MV</span><span class="w-year">2024</span>
+        </button></li>
+        <li><button type="button" class="work is-video" data-yt="heogynnqZmw" data-title="the Quartz / 月面探査 MV">
+          <span class="w-thumb"><img class="w-img" src="https://i.ytimg.com/vi/heogynnqZmw/maxresdefault.jpg" data-fallback="https://i.ytimg.com/vi/heogynnqZmw/mqdefault.jpg" alt="" loading="lazy"></span>
+          <span class="w-org">the Quartz</span><span class="w-title">『月面探査』MV</span><span class="w-year">2024</span>
+        </button></li>
+        <li><a class="work" href="https://www.web.nhk/tv/an/hamatta/pl/series-tep-KNY2YKWLG9/ep/8QZR5LJR3N" target="_blank" rel="noopener">
+          <!-- アイコンを描いたら、下の .w-icon を <img class="w-img pixel" src="images/work-tv.png" alt=""> に差し替える -->
+          <span class="w-thumb"><img class="w-img pixel" src="images/work-tv.png" alt=""></span>
+          <span class="w-org">NHK</span><span class="w-title">『沼にハマってきいてみた』出演</span><span class="w-year">2023</span>
+        </a></li>
+        <li><a class="work" href="https://x.com/kanashino_/status/1657338203911892992" target="_blank" rel="noopener">
+          <!-- アイコンを描いたら、下の .w-icon を <img class="w-img pixel" src="images/work-magazine.png" alt=""> に差し替える -->
+          <span class="w-thumb"><img class="w-img pixel" src="images/work-book.png" alt=""></span>
+          <span class="w-org">マガジンハウス</span><span class="w-title">『anan 2347号』挿画</span><span class="w-year">2023</span>
+        </a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Contact ================= -->
+<section id="contact">
+  <div class="narrow">
+    <div class="sec-head"><h2>contact</h2></div>
+    <p class="mail"><a href="mailto:kanashino1020@gmail.com">kanashino1020@gmail.com</a></p>
+    <p class="contact-lead">お仕事のご依頼・ご相談、その他お問い合わせにつきましては、上記メールアドレスまでお気軽にご連絡ください。</p>
+
+    <div class="request">
+      <h3>ご依頼について</h3>
+      <p>現在、ご依頼を募集しております。<br>MV、アルバムジャケット、挿画など、そのほかの内容もお気軽にご相談ください。<br>ご依頼の際は、下記の項目を参考にお伝えいただけますと幸いです（決まっているもののみで構いません）。</p>
+      <ul>
+        <li>制作内容</li>
+        <li>参考イメージなど（既存の作品や画像、または私の過去作品の中で近いもの／寄せたいテイストなどがあればご指定ください）</li>
+        <li>用途</li>
+        <li>ご予算</li>
+        <li>納期</li>
+        <li>実績公開の可否</li>
+      </ul>
+      <p>個人の方からのご相談も歓迎しております。</p>
+      <p>お支払いは銀行振込にてお願いしております。難しいようであればご相談ください。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Link ================= -->
+<section id="link">
+  <div class="narrow">
+    <div class="sec-head"><h2>link</h2></div>
+    <ul class="links">
+      <!-- 通常の画像（-b.png）と、マウスを乗せたときのGIF（.gif）を重ねておき、乗せたときに切り替えます（GIFは乗せるたびに最初から再生）。href は各SNSのURLに書き換えてください -->
+      <li><a href="https://x.com/kanashino_" target="_blank" rel="noopener"><span class="ico"><img src="images/x-b.png" alt=""><img class="on" data-gif="images/x.gif" alt=""></span><span class="t">X (Twitter)</span></a></li>
+      <li><a href="https://www.instagram.com/kanashino_/" target="_blank" rel="noopener"><span class="ico"><img src="images/instagram-b.png" alt=""><img class="on" data-gif="images/instagram.gif" alt=""></span><span class="t">Instagram</span></a></li>
+      <li><a href="https://kanashino1020.tumblr.com/" target="_blank" rel="noopener"><span class="ico"><img src="images/tumblr-b.png" alt=""><img class="on" data-gif="images/tumblr.gif" alt=""></span><span class="t">Tumblr</span></a></li>
+      <li><a href="https://www.pixiv.net/users/29180214" target="_blank" rel="noopener"><span class="ico"><img src="images/pixiv-b.png" alt=""><img class="on" data-gif="images/pixiv.gif" alt=""></span><span class="t">pixiv</span></a></li>
+      <li><a href="https://www.youtube.com/@kanashino_" target="_blank" rel="noopener"><span class="ico"><img src="images/youtube-b.png" alt=""><img class="on" data-gif="images/youtube.gif" alt=""></span><span class="t">YouTube</span></a></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>©2026 kanashino</footer>
+
+<!-- 画像の拡大表示 -->
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="拡大表示">
+  <div class="window lb-window">
+    <div class="win-title">
+      <span id="lb-title"></span>
+      <span class="win-btns">
+        <span class="win-btn" aria-hidden="true"></span>
+        <button type="button" class="lb-close" aria-label="閉じる"><span class="win-btn win-close"></span></button>
+      </span>
+    </div>
+    <div class="lb-body"><img id="lb-img" alt=""><div class="lb-video" id="lb-video" hidden></div></div>
+  </div>
+</div>
+
+<img id="crab" src="images/crab.png" alt="" aria-hidden="true" hidden>
+
+<script>
+// スクロール位置に合わせて、メニューの現在地を水色にする
+(function () {
+  var links = document.querySelectorAll('.nav a');
+  var sections = Array.prototype.map.call(links, function (a) {
+    return document.querySelector(a.getAttribute('href'));
+  });
+  function update() {
+    var y = window.scrollY + window.innerHeight * 0.35;
+    var current = 0;
+    sections.forEach(function (s, i) { if (s && s.offsetTop <= y) current = i; });
+    links.forEach(function (a, i) { a.classList.toggle('active', i === current); });
+  }
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
+
+// ギャラリーのGIFを、同時に少数だけ動かして、一定間隔で入れ替える
+(function () {
+  var ACTIVE = 2;        // 同時に動かす数
+  var INTERVAL = 3000;   // 入れ替える間隔（ミリ秒）
+
+  var grid = document.querySelector('.grid2');
+  var items = Array.prototype.slice.call(document.querySelectorAll('img[data-gif]'));
+  if (!grid || !items.length) return;
+  // 「視差・動きを減らす」設定の人には、静止画のままにする
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  items.forEach(function (img) { img.dataset.still = img.getAttribute('src'); });
+
+  var playing = [];      // 今動いているもの（古い順）
+  var next = 0;          // 次に動かすもの
+  var timer = null;
+  var inView = false;
+
+  function play(img) {
+    playing.push(img);
+    var pre = new Image();            // 先に読み込んでおき、読み込めてから切り替える
+    pre.onload = function () {
+      if (playing.indexOf(img) !== -1) img.src = img.dataset.gif;
+    };
+    pre.src = img.dataset.gif;
+  }
+  function stop(img) {
+    img.src = img.dataset.still;
+  }
+  function tick() {
+    play(items[next]);
+    next = (next + 1) % items.length;
+    if (playing.length > ACTIVE) stop(playing.shift());
+  }
+  function run() {
+    if (timer) return;
+    if (items.length <= ACTIVE) { items.forEach(play); timer = true; return; }
+    for (var i = 0; i < ACTIVE; i++) tick();
+    timer = setInterval(tick, INTERVAL);
+  }
+  function halt() {
+    if (timer && timer !== true) clearInterval(timer);
+    timer = null;
+    playing.forEach(stop);
+    playing = [];
+  }
+  function sync() { if (inView && !document.hidden) run(); else halt(); }
+
+  // ギャラリーが画面に見えている間、かつタブが開かれている間だけ動かす
+  new IntersectionObserver(function (entries) {
+    inView = entries[0].isIntersecting;
+    sync();
+  }).observe(grid);
+  document.addEventListener('visibilitychange', sync);
+})();
+// ギャラリー画像の拡大表示
+(function () {
+  var SEL = '#gallery .wide:not(.hero) img.thumb';
+  var box = document.getElementById('lightbox');
+  var big = document.getElementById('lb-img');
+  var title = document.getElementById('lb-title');
+  var closeBtn = box.querySelector('.lb-close');
+  var body = box.querySelector('.lb-body');
+  var bar = box.querySelector('.win-title');
+  var opener = null;
+  // 動画：サムネ（カード）を押すと、同じウィンドウ枠で埋め込み動画を表示する
+  var vbox = document.getElementById('lb-video');
+  var vidMode = false;
+  function fitVideo() {
+    var cs = getComputedStyle(box), bs = getComputedStyle(body);
+    var padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    var padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    var bx = parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight);
+    var by = parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
+    var availW = box.clientWidth - padX - bx - 6;
+    var availH = box.clientHeight - padY - by - bar.offsetHeight - 6;
+    var w = Math.min(availW, availH * 16 / 9, 960);
+    vbox.style.width = Math.round(w) + 'px';
+    vbox.style.height = Math.round(w * 9 / 16) + 'px';
+  }
+  function openVideo(card) {
+    opener = card;
+    vidMode = true;
+    title.textContent = card.dataset.title || '';
+    big.removeAttribute('src');
+    box.classList.add('is-video');
+    box.classList.remove('loading');
+    vbox.hidden = false;
+    box.hidden = false;
+    document.documentElement.classList.add('lb-open');
+    fitVideo();
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube.com/embed/' + card.dataset.yt + '?autoplay=1&rel=0';
+    f.title = card.dataset.title || '';
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.allowFullscreen = true;
+    vbox.appendChild(f);
+    closeBtn.focus();
+  }
+
+  // 画像をキーボードでも開けるようにする
+  Array.prototype.forEach.call(document.querySelectorAll(SEL), function (img) {
+    img.setAttribute('role', 'button');
+    img.setAttribute('tabindex', '0');
+  });
+
+  // 画面に収まる大きさに合わせる。小さい画像はドットが崩れないよう整数倍で拡大する
+  function fit() {
+    if (vidMode) { fitVideo(); return; }
+    var nw = big.naturalWidth, nh = big.naturalHeight;
+    if (!nw || !nh) return;
+    var cs = getComputedStyle(box), bs = getComputedStyle(body);
+    var padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    var padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    var bx = parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight);
+    var by = parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
+    var availW = box.clientWidth - padX - bx - 6;                    // 枠線と影の分
+    var availH = box.clientHeight - padY - by - bar.offsetHeight - 6;
+    var scale = Math.min(availW / nw, availH / nh);
+    if (scale >= 1) scale = Math.min(Math.floor(scale), 6);
+    big.style.width = Math.round(nw * scale) + 'px';
+    big.style.height = Math.round(nh * scale) + 'px';
+  }
+
+  function open(img) {
+    vidMode = false;
+    // 表示する画像：data-full（大きい版）→ data-gif（動くGIF）→ 一覧の画像、の順
+    var src = img.dataset.full || img.dataset.gif || img.currentSrc || img.src;
+    opener = img;
+    title.textContent = src.split('?')[0].split('/').pop();
+    big.alt = img.alt;
+    big.removeAttribute('style');
+    box.classList.add('loading');
+    box.hidden = false;
+    document.documentElement.classList.add('lb-open');
+    big.onload = function () { fit(); box.classList.remove('loading'); };
+    big.onerror = close;
+    big.removeAttribute('src');
+    big.src = src;
+    closeBtn.focus();
+  }
+
+  function close() {
+    big.onload = big.onerror = null;
+    big.removeAttribute('src');
+    vbox.innerHTML = '';                 // 動画の再生を止める
+    vbox.hidden = true;
+    vidMode = false;
+    box.classList.remove('is-video');
+    box.hidden = true;
+    document.documentElement.classList.remove('lb-open');
+    if (opener) opener.focus();
+    opener = null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var card = e.target.closest ? e.target.closest('.work.is-video') : null;
+    if (card) { openVideo(card); return; }
+    var img = e.target.closest ? e.target.closest(SEL) : null;
+    if (img) open(img);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (box.hidden) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches(SEL)) {
+        e.preventDefault();
+        open(e.target);
+      }
+      return;
+    }
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') { e.preventDefault(); closeBtn.focus(); }
+  });
+  // ウィンドウの外側か、✕を押したら閉じる
+  box.addEventListener('click', function (e) {
+    if (e.target === box || e.target.closest('.lb-close')) close();
+  });
+  window.addEventListener('resize', function () { if (!box.hidden) fit(); });
+})();
+// YouTubeのサムネ：maxresdefaultが無い動画は、mqdefaultに切り替える
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('img[data-fallback]'), function (img) {
+    function swap() { if (img.dataset.fallback && img.src !== img.dataset.fallback) img.src = img.dataset.fallback; }
+    img.addEventListener('error', swap);
+    img.addEventListener('load', function () { if (img.naturalWidth && img.naturalWidth <= 120) swap(); });   // 無い場合の小さな代替画像
+    if (img.complete && img.naturalWidth && img.naturalWidth <= 120) swap();
+  });
+})();
+// SNSアイコン：マウスを乗せたらGIFを最初から再生し（PNGは隠す）、離れても、ループが終わるまで再生を続ける
+(function () {
+  // GIFの1ループの長さ(ms)を、ファイルのコマごとの待ち時間を足して求める（取得できなければ1秒）
+  function loopMs(buf) {
+    var b = new Uint8Array(buf), total = 0;
+    for (var i = 0; i < b.length - 7; i++) {
+      if (b[i] === 0x21 && b[i + 1] === 0xF9 && b[i + 2] === 0x04) {
+        var d = b[i + 4] | (b[i + 5] << 8);        // 1/100秒単位
+        total += (d <= 1 ? 10 : d) * 10;           // ブラウザは0〜1を10(=0.1秒)として扱う
+      }
+    }
+    return total || 1000;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.links a'), function (a) {
+    var gif = a.querySelector('img[data-gif]');
+    if (!gif) return;
+    var src = gif.dataset.gif, duration = 1000, startedAt = 0, timer = null, playing = false;
+    new Image().src = src;                                  // 先に読み込んでおく
+    try {
+      fetch(src).then(function (r) { return r.arrayBuffer(); })
+        .then(function (buf) { duration = loopMs(buf); })
+        .catch(function () {});
+    } catch (err) {}
+
+    function start() {
+      clearTimeout(timer); timer = null;
+      if (playing) return;                                  // 再生中に乗せ直したら、そのまま続ける
+      playing = true;
+      gif.src = src;                                        // 読み込み直して、最初から再生
+      startedAt = performance.now();
+      a.classList.add('playing');
+    }
+    function stop() {
+      playing = false;
+      timer = null;
+      a.classList.remove('playing');
+      gif.removeAttribute('src');
+    }
+    function leave() {
+      if (!playing || timer) return;
+      var rest = duration - ((performance.now() - startedAt) % duration);   // 今のループが終わるまでの残り
+      timer = setTimeout(stop, rest);
+    }
+    a.addEventListener('mouseenter', start);
+    a.addEventListener('focus', start);
+    a.addEventListener('mouseleave', leave);
+    a.addEventListener('blur', leave);
+  });
+})();
+// ヘッダーのグラス風の背景：後ろにある画像を、大きなブロックのモザイクにして、ヘッダーの箱の中に描く
+(function () {
+  var header = document.querySelector('.site-header');
+  var cv = header && header.querySelector('.glass');
+  if (!cv || !cv.getContext) return;
+  var ctx = cv.getContext('2d');
+  var CELL = 10;                   // モザイクの1ブロックの大きさ(px)。大きくすると粗くなる
+  var FPS = 15;                    // GIFが動いている間の描き直しの頻度
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var last = 0, pending = false;
+
+  function draw() {
+    pending = false;
+    var H = header.getBoundingClientRect();
+    var cw = Math.max(1, Math.ceil(H.width / CELL)), ch = Math.max(1, Math.ceil(H.height / CELL));
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#fff';                           // 文字などは写さず、白を下地にする
+    ctx.fillRect(0, 0, cw, ch);
+    var imgs = document.querySelectorAll('main img.thumb, main img.w-img');
+    for (var i = 0; i < imgs.length; i++) {
+      var im = imgs[i];
+      if (!im.complete || !im.naturalWidth) continue;
+      var r = im.getBoundingClientRect();
+      var L = Math.max(r.left, H.left), T = Math.max(r.top, H.top);
+      var R = Math.min(r.right, H.right), B = Math.min(r.bottom, H.bottom);
+      if (R <= L || B <= T) continue;                 // ヘッダーの後ろにない画像は、飛ばす
+      var nw = im.naturalWidth, nh = im.naturalHeight;
+      var sc = Math.max(r.width / nw, r.height / nh); // object-fit: cover と同じ拡大率
+      var ox = (r.width - nw * sc) / 2, oy = (r.height - nh * sc) / 2;
+      var sx = (L - r.left - ox) / sc, sy = (T - r.top - oy) / sc;
+      var sw = (R - L) / sc, sh = (B - T) / sc;
+      var kx = cw / H.width, ky = ch / H.height;       // ヘッダーの幅・高さがブロックの大きさで割り切れなくても、ずれないようにする
+      try { ctx.drawImage(im, sx, sy, sw, sh, (L - H.left) * kx, (T - H.top) * ky, (R - L) * kx, (B - T) * ky); } catch (e) {}
+    }
+  }
+  function request() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('scroll', request, { passive: true });
+  window.addEventListener('resize', request);
+  window.addEventListener('load', request);
+  // GIFが動いている間も追いかける（動きを減らす設定の人は、スクロールしたときだけ）
+  if (!reduced) setInterval(function () { if (!document.hidden) request(); }, 1000 / FPS);
+  request();
+})();
+// ヘッダー：スクロールしたら、下に細い線を出す
+(function () {
+  var bar = document.querySelector('.site-header');
+  function update() { bar.classList.toggle('scrolled', window.scrollY > 8); }
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+})();
+// スマホ幅のハンバーガーメニュー（開閉。リンクを押す・外を押す・Escで閉じる）
+(function () {
+  var btn = document.getElementById('menu-btn');
+  var nav = document.getElementById('site-nav');
+  if (!btn || !nav) return;
+  var icon = document.getElementById('menu-icon');
+  var IMG_CLOSED = 'images/hamburger-1.png', IMG_OPENING = 'images/hamburger-1.gif';
+  var IMG_OPEN = 'images/hamburger-0.png',   IMG_CLOSING = 'images/hamburger-0.gif';
+  var dur = {}, iconTimer = null;                // GIFごとの長さ(ms)。読み込めなかったときは0.4秒
+  dur[IMG_OPENING] = dur[IMG_CLOSING] = 400;
+  [IMG_CLOSED, IMG_OPEN, IMG_OPENING, IMG_CLOSING].forEach(function (u) { new Image().src = u; });   // 先に読み込んでおく
+  [IMG_OPENING, IMG_CLOSING].forEach(function (u) {
+    try {
+      fetch(u).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+        var b = new Uint8Array(buf), total = 0;
+        for (var i = 0; i < b.length - 7; i++) {
+          if (b[i] === 0x21 && b[i + 1] === 0xF9 && b[i + 2] === 0x04) {
+            var d = b[i + 4] | (b[i + 5] << 8);
+            total += (d <= 1 ? 10 : d) * 10;
+          }
+        }
+        if (total) dur[u] = total;
+      }).catch(function () {});
+    } catch (err) {}
+  });
+  // ボタンの絵を切り替える。GIFを最初から再生して、終わったら止まった絵にする
+  function setIcon(open) {
+    clearTimeout(iconTimer);
+    if (!icon) return;
+    var gif = open ? IMG_OPENING : IMG_CLOSING, still = open ? IMG_OPEN : IMG_CLOSED;
+    icon.removeAttribute('src');
+    icon.src = gif;                               // 読み込み直して、最初から再生
+    iconTimer = setTimeout(function () { icon.src = still; }, dur[gif]);
+  }
+  function set(open) {
+    if (open === nav.classList.contains('open')) return;
+    nav.classList.toggle('open', open);
+    document.querySelector('.site-header').classList.toggle('menu-open', open);
+    document.getElementById('menu-veil').classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+    setIcon(open);
+  }
+  btn.addEventListener('click', function () { set(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) set(false); });
+  document.addEventListener('pointerdown', function (e) {
+    if (nav.classList.contains('open') && !nav.contains(e.target) && !btn.contains(e.target)) set(false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 760) set(false); });
+})();
+// カニが、とことこ歩いてマウスカーソルを追いかける（歩いている間はGIF、止まったらPNG）
+(function () {
+  var crab = document.getElementById('crab');
+  if (!crab) return;
+  // 「動きを減らす」設定の人は、最初はカニを出さない（チェックボックスで、自分でオンにできる）
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ヘッダーの「カニ」チェックボックス（どの端末でも表示する）
+  var toggle = document.getElementById('crab-toggle');
+  var enabled = !reduced;
+  try {
+    var saved = localStorage.getItem('crab');           // 選んだ状態があれば、それを優先する
+    if (saved === 'on') enabled = true;
+    else if (saved === 'off') enabled = false;
+  } catch (err) {}
+  if (toggle) {
+    toggle.checked = enabled;
+    toggle.parentNode.hidden = false;
+  }
+
+  var STILL = 'images/crab.png';
+  var WALK = 'images/crab.gif';
+  var SIZE = 48;            // CSSの大きさと同じにする
+  var DOT = SIZE / 16;      // 元画像は16×16ドットなので、1ドットの大きさ(px)
+  var STEP_MS = 120;        // 1歩の間隔。GIFの1コマの長さ(120ms)に合わせてある
+  var STRIDE = 4;           // 1歩で進むドット数（4ドット＝12px）
+  var RUN_DISTANCE = 3000;   // これ以上離れたら、歩幅を倍にして追いつく（px）
+  var OFFSET = 14;          // カーソルからのずれ（px）
+
+  var tx = 0, ty = 0, x = 0, y = 0;
+  var timer = null, walking = false, started = false, seen = false;
+
+  new Image().src = WALK;   // GIFを先に読み込んでおく
+
+  function snap(v) { return Math.round(v / DOT) * DOT; }   // ドットの格子にそろえる
+
+  function place() {
+    crab.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+
+  function setWalking(on) {
+    if (on === walking) return;
+    walking = on;
+    crab.src = on ? WALK : STILL;
+  }
+
+  function stopWalking() {
+    clearInterval(timer);
+    timer = null;
+    setWalking(false);
+  }
+
+  // 表示のオン／オフ（選んだ状態は、次に開いたときも覚えておく）
+  function setEnabled(on) {
+    enabled = on;
+    try { localStorage.setItem('crab', on ? 'on' : 'off'); } catch (err) {}
+    if (!on) {
+      stopWalking();
+      crab.hidden = true;
+    } else if (seen) {                 // 最後にマウスがあった場所に、カニを出す
+      x = tx; y = ty;
+      place();
+      started = true;
+      crab.hidden = false;
+    } else {
+      started = false;                 // まだマウスが動いていなければ、動いたときに出す
+    }
+  }
+  if (toggle) toggle.addEventListener('change', function () { setEnabled(toggle.checked); });
+
+  // 1歩ぶん進む
+  function step() {
+    var dx = tx - x, dy = ty - y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var stride = STRIDE * DOT * (dist > RUN_DISTANCE ? 2 : 1);
+    if (dist <= stride) {              // 目的地が近ければ、この1歩でたどり着いて止まる
+      x = tx; y = ty;
+      place();
+      stopWalking();
+      return;
+    }
+    x = snap(x + dx / dist * stride);
+    y = snap(y + dy / dist * stride);
+    place();
+  }
+
+  // 目的地を決めて歩き出す（マウスは動かしたとき、タッチは触れた位置へ）
+  function goTo(e) {
+    tx = snap(Math.min(e.clientX + OFFSET, window.innerWidth - SIZE));    // 画面の外にはみ出さない
+    ty = snap(Math.min(e.clientY + OFFSET, window.innerHeight - SIZE));
+    seen = true;
+    if (!enabled) return;
+    if (!started) { started = true; x = tx; y = ty; place(); crab.hidden = false; return; }
+    if (!timer && (tx !== x || ty !== y)) {
+      setWalking(true);
+      timer = setInterval(step, STEP_MS);
+      step();
+    }
+  }
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType && e.pointerType !== 'mouse') return;   // タッチのドラッグ(スクロール)には反応しない
+    goTo(e);
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse') return;                    // マウスは pointermove で追う
+    goTo(e);                                                  // タップした位置へ歩いていく
+  });
+})();
+</script>
+</body>
+</html>
